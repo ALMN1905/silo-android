@@ -262,6 +262,9 @@ android {
             buildConfigField("String", "RELEASE_CHANNEL", "\"dev\"")
         }
         release {
+            // LOCAL TEST BUILD ONLY (never merged): installs beside the Play build.
+            applicationIdSuffix = ".test"
+            resValue("string", "app_name", "Silo Test")
             buildConfigField("String", "RELEASE_CHANNEL", "\"${siloReleaseChannel.get()}\"")
             // Launch-prep: full R8 + resource shrinking. Keep rules for this
             // reflection/JNI-heavy stack live in the shared root proguard-rules.pro
