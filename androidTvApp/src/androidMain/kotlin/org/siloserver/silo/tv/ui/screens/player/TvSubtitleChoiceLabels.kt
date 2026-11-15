@@ -9,6 +9,7 @@ import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.model.playback.PlayerSubtitleInfo
 import org.siloserver.silo.player.aiSubtitleKind
 import org.siloserver.silo.player.aiSubtitleSourceLabel
+import org.siloserver.silo.player.subtitleTrackLabelParts
 import org.siloserver.silo.player.trackLanguageDisplayName
 import org.siloserver.silo.player.trackLanguageEnglishName
 import java.util.Locale
@@ -33,16 +34,25 @@ internal fun subtitleChoiceLabel(row: PlayerSubtitleInfo, position: Int, resourc
     // that Locale(code) alone cannot; fall back to the uppercased raw code.
     val language = row.language?.trim()?.takeIf { it.isNotBlank() }
         ?.let { trackLanguageDisplayName(it, LocaleFormat.interfaceLocale()) ?: it.uppercase(Locale.US) }
-    val format = subtitleFormatShortName(
-        row.codec?.trim()?.takeIf { it.isNotBlank() }
-            ?: row.url.substringBefore('?').substringBefore('#').substringAfterLast('.', ""),
+    val codecOrExtension = row.codec?.trim()?.takeIf { it.isNotBlank() }
+        ?: row.url.substringBefore('?').substringBefore('#').substringAfterLast('.', "")
+    val format = subtitleFormatShortName(codecOrExtension)
+    // The parsing the phone uses: descriptor, provider and the SDH / Forced
+    // flags come out apart, so a title like "Spanish [Latinoamericano] (SDH)"
+    // keeps its text and shows SDH as a badge instead of being dropped.
+    val rawLabel = row.catalogLabel ?: row.label
+    val parts = subtitleTrackLabelParts(
+        rawLabel = rawLabel,
+        language = row.language,
+        codecOrMime = codecOrExtension,
+        isForced = row.forced == true,
+        languageLocale = LocaleFormat.interfaceLocale(),
     )
     // An AI track names how it was made instead of its release-style title,
     // keeping the server label only when there is no language to show.
-    val rawLabel = row.catalogLabel ?: row.label
     val aiKind = aiSubtitleKind(rawLabel)
     val title = when {
-        aiKind == null -> meaningfulSubtitleRowTitle(row, language, format)
+        aiKind == null -> parts.descriptor?.takeUnless { it.lowercase(Locale.US) in GENERIC_SUBTITLE_LABELS }
         language == null -> aiSubtitleSourceLabel(rawLabel)
         else -> null
     }
@@ -50,8 +60,10 @@ internal fun subtitleChoiceLabel(row: PlayerSubtitleInfo, position: Int, resourc
     val detail = buildList {
         aiKind?.let { add(it.displayName) }
         if (title != null && title != base) add(title)
+        if (parts.sdh) add(resources.getString(CommonR.string.detail_trackSdh))
         if (format != null) add(format)
-        if (row.forced == true) add(resources.getString(CommonR.string.detail_trackForced))
+        parts.provider?.let { add(it) }
+        if (parts.forced) add(resources.getString(CommonR.string.detail_trackForced))
         if (row.isDefault == true) add(resources.getString(CommonR.string.detail_trackDefault))
         when (row.catalogSource ?: row.source) {
             "external" -> add(resources.getString(CommonR.string.detail_trackExternal))
@@ -77,34 +89,7 @@ internal fun subtitleFormatShortName(codec: String?): String? =
         else -> normalized.uppercase(Locale.US)
     }
 
-/**
- * A row label worth showing next to language+format: not blank, not a generic
- * runtime artifact label, not codec junk, not redundant with language, and
- * never a release/show filename.
- */
-private fun meaningfulSubtitleRowTitle(
-    row: PlayerSubtitleInfo,
-    language: String?,
-    format: String?,
-): String? {
-    val label = (row.catalogLabel ?: row.label)?.trim()?.takeIf { it.isNotBlank() } ?: return null
-    val lowered = label.lowercase(Locale.US)
-    if (label.length > 28 || '[' in label || SUBTITLE_FILENAME_SUFFIXES.any(lowered::endsWith)) return null
-    if (lowered in GENERIC_SUBTITLE_LABELS) return null
-    if (language != null && lowered == language.lowercase(Locale.US)) return null
-    // Server labels name the language in English, whatever the interface shows.
-    if (lowered == trackLanguageEnglishName(row.language)?.lowercase(Locale.US)) return null
-    if (row.language != null && lowered == row.language!!.lowercase(Locale.US)) return null
-    if (format != null && lowered == format.lowercase(Locale.US)) return null
-    if (row.codec != null && lowered == row.codec!!.lowercase(Locale.US)) return null
-    return label
-}
-
 private val GENERIC_SUBTITLE_LABELS = setOf("server subtitle", "subtitle", "subtitles")
-private val SUBTITLE_FILENAME_SUFFIXES = listOf(
-    ".srt", ".ass", ".ssa", ".vtt", ".sub", ".sup", ".idx",
-)
-
 /**
  * Human labels for audio track rows ("English DTS 5.1", "Japanese AAC
  * Stereo") — the audio twin of [subtitleChoiceLabel]. Media3 labels echo
