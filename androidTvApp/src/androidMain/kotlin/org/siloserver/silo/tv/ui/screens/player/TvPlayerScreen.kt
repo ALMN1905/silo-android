@@ -210,6 +210,8 @@ private enum class TvIdleOverlayFocusTarget {
 private data class TvIdleOverlayFocusRequest(
     val target: TvIdleOverlayFocusTarget = TvIdleOverlayFocusTarget.Transport,
     val nonce: Int = 0,
+    /** A Down press with the controls up, which the intro skip pill must not block. */
+    val fromDownPress: Boolean = false,
 )
 
 /**
@@ -674,9 +676,16 @@ fun TvPlayerScreen(
         state.isLoading || state.error != null, qualityOfferVisible,
     )?.takeIf { it.kind != ManualMarkerKind.Intro || state.showControls }
     val latestManualSkipTarget by rememberUpdatedState(manualSkipTarget)
-    // Shared by whichever skip pill is showing, so Down leaves it for the
-    // progress bar and Up from the bar comes back.
+    // Shared by whichever skip pill is showing, so Up from the progress bar
+    // reaches it.
     val skipPillFocus = remember { FocusRequester() }
+    var introPillHasFocus by remember { mutableStateOf(false) }
+    var markerPillHasFocus by remember { mutableStateOf(false) }
+    // A pill that left the screen may never report the focus it lost.
+    val latestSkipPillHasFocus by rememberUpdatedState(
+        (introPillHasFocus && visibleIntroSkipState.isVisible) ||
+            (markerPillHasFocus && manualSkipTarget != null),
+    )
     val skipPillShown = visibleIntroSkipState.isVisible || manualSkipTarget != null
     // The intro, recap and credits skip pills and Next Up outrank the
     // buffering pill: it hides (its timer frozen) while any of them shows.
@@ -721,9 +730,10 @@ fun TvPlayerScreen(
         onFocused = { stableId -> subtitleFocusedStableId = stableId },
     )
 
-    fun requestIdleOverlayFocus(target: TvIdleOverlayFocusTarget) {
+    fun requestIdleOverlayFocus(target: TvIdleOverlayFocusTarget, fromDownPress: Boolean = false) {
         idleOverlayFocusRequest = TvIdleOverlayFocusRequest(
             target = target,
+            fromDownPress = fromDownPress,
             nonce = idleOverlayFocusRequest.nonce + 1,
         )
     }
@@ -1489,7 +1499,13 @@ fun TvPlayerScreen(
                 }
                 TvPlayerRemoteKeyAction.FocusTransport -> {
                     viewModel.setControlsVisible(true)
-                    requestIdleOverlayFocus(TvIdleOverlayFocusTarget.Transport)
+                    // Down is handled here, before Compose, so the skip pill
+                    // cannot route it itself: pill, progress bar, buttons.
+                    if (latestSkipPillHasFocus) {
+                        requestIdleOverlayFocus(TvIdleOverlayFocusTarget.Scrubber)
+                    } else {
+                        requestIdleOverlayFocus(TvIdleOverlayFocusTarget.Transport, fromDownPress = true)
+                    }
                     true
                 }
                 TvPlayerRemoteKeyAction.SkipBack ->
@@ -2801,13 +2817,14 @@ fun TvPlayerScreen(
             onManualMarkerSelect = { handleManualMarkerSelect() },
             onSkipPillSeek = { direction, hold -> handleSkipPillSeek(direction, hold) },
             skipPillFocus = skipPillFocus,
-            onSkipPillMoveDown = if (state.showControls) {
-                { requestIdleOverlayFocus(TvIdleOverlayFocusTarget.Scrubber) }
-            } else {
-                null
+            onIntroPillFocusChanged = { focused ->
+                introPillHasFocus = focused
+                onIntroPillFocusChanged(focused)
             },
-            onIntroPillFocusChanged = onIntroPillFocusChanged,
-            onMarkerPillFocusChanged = onMarkerPillFocusChanged,
+            onMarkerPillFocusChanged = { focused ->
+                markerPillHasFocus = focused
+                onMarkerPillFocusChanged(focused)
+            },
             introSkipCountdownRun = introSkipCountdownRun,
             introSkipTimerRunning = introSkipTimerRunning,
             introSkipTotalSeconds = viewModel.introSkipTotalSeconds,
@@ -3185,7 +3202,9 @@ private fun TvPlayerIdleOverlay(
     var scrubberHasFocus by remember { mutableStateOf(false) }
     var transportHasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(focusRequest.nonce) {
-        if (yieldTransportFocus && focusRequest.target == TvIdleOverlayFocusTarget.Transport) {
+        if (yieldTransportFocus && !focusRequest.fromDownPress &&
+            focusRequest.target == TvIdleOverlayFocusTarget.Transport
+        ) {
             return@LaunchedEffect
         }
         val overlayTarget = when (focusRequest.target) {
@@ -4382,7 +4401,6 @@ private fun TvPlayerOverlays(
     /** Left/Right on a focused skip pill; see [TvIntroAutoSkipBanner]'s onSeek. */
     onSkipPillSeek: (direction: Int, hold: Boolean) -> Unit,
     skipPillFocus: FocusRequester,
-    onSkipPillMoveDown: (() -> Unit)?,
     /** Whether each skip pill holds focus, so focus can be placed when it hides. */
     onIntroPillFocusChanged: (Boolean) -> Unit,
     onMarkerPillFocusChanged: (Boolean) -> Unit,
@@ -4600,7 +4618,6 @@ private fun TvPlayerOverlays(
                             // focus, so one press reveals it and the next skips.
                             autoFocus = manualSkipTarget.kind == ManualMarkerKind.Intro,
                             pillFocus = skipPillFocus,
-                            onMoveDown = onSkipPillMoveDown,
                         )
                     }
                     TvIntroAutoSkipBanner(
@@ -4616,7 +4633,6 @@ private fun TvPlayerOverlays(
                         // focus here would land a seek they never confirmed.
                         mayTakeFocus = introBannerMayTakeFocus,
                         pillFocus = skipPillFocus,
-                        onMoveDown = onSkipPillMoveDown,
                     )
                 }
             }

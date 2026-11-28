@@ -96,8 +96,6 @@ fun TvIntroAutoSkipBanner(
     mayTakeFocus: Boolean = true,
     /** Lets the progress bar send focus up to the pill. */
     pillFocus: FocusRequester? = null,
-    /** Non-null while the controls are up: Down moves from the pill to the progress bar. */
-    onMoveDown: (() -> Unit)? = null,
 ) {
     // Keyed on the state kind so the per-second ticks recompose this slot rather
     // than recreating the subtree, which would restart the fill.
@@ -132,7 +130,6 @@ fun TvIntroAutoSkipBanner(
                     onSeek = onSeek,
                     autoFocus = mayTakeFocus,
                     pillFocus = pillFocus,
-                    onMoveDown = onMoveDown,
                 )
             }
             else -> {
@@ -144,7 +141,6 @@ fun TvIntroAutoSkipBanner(
                     onSeek = onSeek,
                     autoFocus = mayTakeFocus,
                     pillFocus = pillFocus,
-                    onMoveDown = onMoveDown,
                 )
             }
         }
@@ -171,7 +167,6 @@ private fun TvIntroPromptPill(
     autoFocus: Boolean,
     caption: String? = null,
     pillFocus: FocusRequester? = null,
-    onMoveDown: (() -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -212,12 +207,6 @@ private fun TvIntroPromptPill(
                 // controls hidden instead of searching for focus away from the
                 // pill: a skip control must not block seeking (silo-android#926).
                 .onPreviewKeyEvent { event ->
-                    // The pill sits in its own layer, where the focus search
-                    // finds nothing below it, so Down is wired explicitly.
-                    if (event.key == Key.DirectionDown && onMoveDown != null) {
-                        if (event.type == KeyEventType.KeyDown) onMoveDown()
-                        return@onPreviewKeyEvent true
-                    }
                     val direction = when (event.key) {
                         Key.DirectionLeft -> -1
                         Key.DirectionRight -> 1
@@ -274,7 +263,6 @@ fun TvMarkerSkipPill(
     modifier: Modifier = Modifier,
     autoFocus: Boolean = false,
     pillFocus: FocusRequester? = null,
-    onMoveDown: (() -> Unit)? = null,
 ) {
     Box(modifier) {
         TvIntroPromptPill(
@@ -284,7 +272,6 @@ fun TvMarkerSkipPill(
             onSeek = onSeek,
             autoFocus = autoFocus,
             pillFocus = pillFocus,
-            onMoveDown = onMoveDown,
         )
     }
 }
