@@ -104,6 +104,7 @@ class SiloPlayerFactory(
     private val bandwidthMeter: DefaultBandwidthMeter,
     private val delayProcessor: DelayAudioProcessor,
     private val centerBoostProcessor: org.siloserver.silo.common.player.audio.CenterBoostAudioProcessor,
+    private val passthroughPreference: org.siloserver.silo.common.player.audio.AudioPassthroughPreference,
     private val subtitleOffsetHolder: SubtitleOffsetHolder,
     private val libassBridge: LibassBridge,
     private val playbackAnalytics: PlaybackAnalyticsListener,
@@ -287,7 +288,12 @@ class SiloPlayerFactory(
             forceDecode = { format ->
                 val decodeDtsWithFfmpeg = preferFfmpegAudio &&
                     HdmiSinkDtsSupport.shouldDecodeWithFfmpeg(context, format.sampleMimeType)
-                decodeDtsWithFfmpeg ||
+                // The user turned passthrough off: decode any encoded format
+                // the packaged FFmpeg can (PCM is not in its list, so it is left alone).
+                val decodeBecausePassthroughIsOff = preferFfmpegAudio &&
+                    passthroughPreference.passthroughDisabled.value &&
+                    format.sampleMimeType?.let(FfmpegAudioSupport::supportsMimeType) == true
+                decodeDtsWithFfmpeg || decodeBecausePassthroughIsOff ||
                     PlaybackSpeedAudioPolicy.shouldDecode(format, decodedAudioForSpeed, ::canDecodeAudioLocally)
             },
         )
@@ -380,6 +386,12 @@ class SiloPlayerFactory(
                     // decoder and goes back to the server, which beats silence.
                     preferFfmpegAudio && !requiresSecureDecoder &&
                         HdmiSinkDtsSupport.shouldDecodeWithFfmpeg(context, mimeType) -> emptyList()
+                    // Passthrough is off: decode with FFmpeg, which outputs the track's
+                    // own channels as PCM, instead of a platform decoder (an Amlogic
+                    // E-AC-3 decoder gave Dialogue boost no effect on one title).
+                    preferFfmpegAudio && !requiresSecureDecoder &&
+                        passthroughPreference.passthroughDisabled.value &&
+                        FfmpegAudioSupport.supportsMimeType(mimeType) -> emptyList()
                     else -> infos
                 }
             }
