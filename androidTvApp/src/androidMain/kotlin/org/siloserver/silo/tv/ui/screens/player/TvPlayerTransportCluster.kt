@@ -78,7 +78,7 @@ fun TvPlayerTransportCluster(
     /**
      * Non-null only when there is a next episode to show. Mirrors
      * silo-apple#86: the automatic trigger fires at the credits, and this lets
-     * a viewer who is already done reach it early.
+     * a viewer who is already done play the next episode right away.
      */
     onUpNext: (() -> Unit)? = null,
     onOpenHUD: () -> Unit,
@@ -141,8 +141,8 @@ fun TvPlayerTransportCluster(
             onUpNext?.let { showUpNext ->
                 TransportIconButton(
                     icon = Icons.Rounded.SkipNext,
-                    description = stringResource(CommonR.string.player_audio_upNext),
-                    label = stringResource(CommonR.string.player_transport_upNext),
+                    description = stringResource(CommonR.string.upNext_nextEpisode),
+                    label = stringResource(CommonR.string.upNext_nextEpisode),
                     onClick = showUpNext,
                     focusRequester = firstSecondaryFocus,
                     leftNeighbor = skipForwardFocus,
