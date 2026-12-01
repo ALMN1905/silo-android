@@ -236,6 +236,19 @@ internal const val TV_SUBTITLE_LOG_TAG = "TvSubtitle"
  */
 private const val PLAYBACK_PAUSE_GRACE_MS = 1_500L
 
+/**
+ * A mount that starts later than this needs Media3 to seek to its start position, so an
+ * unseekable file can silently ignore it (the film then starts at 0:00).
+ */
+private const val UNSEEKABLE_START_RECOVERY_MIN_SECONDS = 2.0
+
+/**
+ * Wait before reporting the failed start. A new mount makes the app replan for its audio and
+ * subtitle tracks in its first half second, and a recovery that overlaps those replans is refused
+ * ("seek recovery cannot change selected tracks"); a newer mount cancels the wait.
+ */
+private const val UNSEEKABLE_START_RECOVERY_DELAY_MS = 1_500L
+
 /** Reduced to the fields that can identify the track across index spaces. */
 internal fun PlayerTrackEntry.toMountedAudioTrack(): MountedAudioTrack = MountedAudioTrack(
     ordinal = index,
@@ -1227,6 +1240,18 @@ class TvPlayerViewModel(
     // for quick skips instead of re-anchoring through the server.
     private var playerWindowIsSeekable = false
     private var playerWindowEndPlayerMs = -1L
+
+    // True once the poll has read a non-placeholder window of the mounted item,
+    // so `playerWindowIsSeekable == false` means "Media3 says unseekable" and
+    // not "not read yet".
+    private var playerWindowFactsKnown = false
+
+    // Start position (source seconds) of the mount that just applied, kept until the first window
+    // report says whether Media3 could seek to it. [startPositionRecoveryAttempted] limits the
+    // recovery to one try per loaded item, so a route that stays unseekable cannot loop.
+    private var pendingStartPositionSourceSec: Double? = null
+    private var startPositionRecoveryAttempted = false
+    private var startPositionRecoveryJob: Job? = null
 
     // ---- Watch Party ----------------------------------------------------------
     // Declared ahead of init: the room observation collector and the sleep
@@ -2708,6 +2733,14 @@ class TvPlayerViewModel(
             // absent, which at worst costs an unnecessary reanchor.
             playerWindowIsSeekable = false
             playerWindowEndPlayerMs = -1L
+            playerWindowFactsKnown = false
+            startPositionRecoveryJob?.cancel()
+            _uiState.value.let { mounted ->
+                pendingStartPositionSourceSec = (
+                    mounted.playbackPlan?.timeline?.sourcePositionForPlayer(mounted.startPosition)
+                        ?: mounted.startPosition
+                    ).takeIf { it >= UNSEEKABLE_START_RECOVERY_MIN_SECONDS }
+            }
             adoptBufferingQualityPlan(nonce)
             roomMountAppliedAtMs = SystemClock.elapsedRealtime()
             roomMountGeneration++
@@ -2796,6 +2829,9 @@ class TvPlayerViewModel(
         // while the load is in flight or a Watch Party controls playback.
         preservePaused: Boolean? = null,
     ) {
+        startPositionRecoveryAttempted = false
+        pendingStartPositionSourceSec = null
+        startPositionRecoveryJob?.cancel()
         // A Watch Party only ever starts the room's exact file and position.
         // Retry, the reachability retries and the 404 renewal all come through
         // here and reuse the room context; before the room has supplied one
@@ -3968,6 +4004,34 @@ class TvPlayerViewModel(
         if (transportMountGate.suppressPositionReports) return
         playerWindowIsSeekable = isSeekable
         playerWindowEndPlayerMs = windowEndPlayerMs
+        playerWindowFactsKnown = true
+        pendingStartPositionSourceSec?.let { startSourceSec ->
+            pendingStartPositionSourceSec = null
+            if (!isSeekable && !startPositionRecoveryAttempted) {
+                // The mount asked Media3 to start at startSourceSec, which an unseekable file
+                // cannot do: report it as a failed seek so the server moves off this route.
+                startPositionRecoveryJob = viewModelScope.launch {
+                    delay(UNSEEKABLE_START_RECOVERY_DELAY_MS)
+                    // Marked only now: a newer mount cancels the wait above and must be able to retry.
+                    startPositionRecoveryAttempted = true
+                    Log.i(
+                        TAG,
+                        "start_position_recovery target_source_seconds=$startSourceSec " +
+                            "reason=mounted_window_unseekable",
+                    )
+                    DiagnosticsPlaybackLogger.seek(
+                        DiagnosticsSeekEvent.CommittedServerReanchor,
+                        reason = "MountedWindowUnseekableAtStart",
+                    )
+                    startSeekFailureRecovery(
+                        targetSourceSec = startSourceSec,
+                        classification = "player_failure",
+                        notice = "The mounted file is not seekable",
+                        diagnostics = mapOf("reason" to "mounted_window_unseekable_at_start"),
+                    )
+                }
+            }
+        }
     }
 
     fun onPositionChanged(positionMs: Long, durationMs: Long) {
@@ -4635,6 +4699,30 @@ class TvPlayerViewModel(
                 startSeekReanchor(targetSourceSec, "${decision.reason}")
             }
             is PlaybackSeekDecision.NativeSeek -> {
+                if (playerWindowFactsKnown && !playerWindowIsSeekable) {
+                    // The server claims a native seek works, but Media3 reports the
+                    // mounted file as unseekable (e.g. an MKV whose Cues sit behind a
+                    // second SeekHead, which MatroskaExtractor does not follow), so
+                    // Player.seekTo would restart at 0. A plain seek_reanchor keeps the
+                    // same direct route eligible and gets the same file back; report the
+                    // seek as failed so the server excludes this route and picks another.
+                    Log.i(
+                        TAG,
+                        "seek_commit seek_id=$activeSeekId action=seek_failure_recovery " +
+                            "target_source_seconds=$targetSourceSec reason=mounted_window_unseekable",
+                    )
+                    DiagnosticsPlaybackLogger.seek(
+                        DiagnosticsSeekEvent.CommittedServerReanchor,
+                        reason = "MountedWindowUnseekable",
+                    )
+                    startSeekFailureRecovery(
+                        targetSourceSec = targetSourceSec,
+                        classification = "player_failure",
+                        notice = "The mounted file is not seekable",
+                        diagnostics = mapOf("reason" to "mounted_window_unseekable"),
+                    )
+                    return
+                }
                 Log.i(
                     TAG,
                     "seek_commit seek_id=$activeSeekId action=native " +

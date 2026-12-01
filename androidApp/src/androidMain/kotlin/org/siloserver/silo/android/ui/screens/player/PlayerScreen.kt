@@ -68,6 +68,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import org.siloserver.silo.common.player.PlayWhenReadyReconciliationGate
 import org.siloserver.silo.android.ui.components.rememberVideoSeekIntervals
@@ -1568,6 +1569,13 @@ fun PlayerScreen(
                         controller.duration,
                         controller.bufferedPosition.coerceAtLeast(0L),
                     )
+                    // A placeholder window (source not prepared yet) says nothing
+                    // about seekability, so it is not reported.
+                    val timeline = controller.currentTimeline
+                    if (!timeline.isEmpty) {
+                        val window = timeline.getWindow(controller.currentMediaItemIndex, Timeline.Window())
+                        if (!window.isPlaceholder) viewModel.onPlayerWindowChanged(window.isSeekable)
+                    }
                 }
                 delay(500)
             }
