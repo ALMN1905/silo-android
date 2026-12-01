@@ -9,6 +9,8 @@ private val releaseNoiseTokens = Regex(
     pattern = """(?i)\b(2160p|1080p|720p|480p|uhd|hdr|dv|bluray|blu-ray|brrip|web[-_. ]?dl|webrip|hdtv|remux|x26[45]|h\.?26[45]|hevc|avc|aac|ac3|eac3|ddp|dts|atmos|proper|repack|amzn|nf|hmax|itunes|yts|rarbg)\b""",
 )
 private val providerSuffix = Regex("""\(([^)]+)\)\s*$""")
+// "Spanish (SDH)": a trailing flag in parentheses is a flag, not a provider.
+private val flagSuffix = Regex("""(?i)\(\s*(sdh|cc|forced|hearing[ -]?impaired|closed captions?)\s*\)\s*$""")
 private val forcedToken = Regex("""(?i)\bforced\b""")
 private val sdhToken = Regex("""(?i)\b(sdh|hearing[ -]?impaired|closed captions?)\b""")
 
@@ -123,13 +125,18 @@ fun subtitleTrackLabelParts(
     languageLocale: Locale,
 ): SubtitleTrackLabelParts {
     val cleanRaw = rawLabel?.trim().takeUnless { it.isNullOrBlank() }
-    val labelWithoutProvider = cleanRaw?.replace(providerSuffix, "")?.trim()
+    val suffixFlag = cleanRaw?.let { flagSuffix.find(it)?.groupValues?.getOrNull(1)?.lowercase(Locale.US) }
+    // Provider and flag parsing see the label without a trailing flag.
+    val unflagged = cleanRaw?.replace(flagSuffix, "")?.trim()
+    val labelWithoutProvider = unflagged?.replace(providerSuffix, "")?.trim()
     val inferredLanguage = languageCodeFor(language) ?: inferLanguageCode(labelWithoutProvider)
     val languageName = languageDisplayName(inferredLanguage, languageLocale)
     // Server labels name the language in English ("English SDH").
     val languageNames = listOfNotNull(languageName, languageDisplayName(inferredLanguage)).distinct()
-    val forced = isForced || labelWithoutProvider?.let { forcedToken.containsMatchIn(it) } == true
-    val sdh = labelWithoutProvider?.let { sdhToken.containsMatchIn(it) } == true
+    val forced = isForced || suffixFlag == "forced" ||
+        labelWithoutProvider?.let { forcedToken.containsMatchIn(it) } == true
+    val sdh = (suffixFlag != null && suffixFlag != "forced") ||
+        labelWithoutProvider?.let { sdhToken.containsMatchIn(it) } == true
     val aiKind = aiSubtitleKind(cleanRaw)
     val aiGenerated = aiKind != null
     return SubtitleTrackLabelParts(
@@ -149,7 +156,7 @@ fun subtitleTrackLabelParts(
             else -> null
         },
         format = subtitleFormatLabel(codecOrMime ?: labelWithoutProvider),
-        provider = providerDisplayName(cleanRaw).takeUnless { aiGenerated },
+        provider = providerDisplayName(unflagged).takeUnless { aiGenerated },
     )
 }
 
@@ -214,7 +221,12 @@ private fun meaningfulDescriptor(
         (forced && namesLower.any { semanticLower == "$it forced" }) ||
         (sdh && namesLower.any { semanticLower == "$it sdh" })
 
-    return normalized.takeUnless { redundant }
+    if (redundant) return null
+    // "Spanish [Latinoamericano]" next to a row that already says Spanish: keep the variant only.
+    val variant = namesLower.firstNotNullOfOrNull { name ->
+        Regex("""(?i)^${Regex.escape(name)}\s*[\[(]([^\])]+)[\])]\s*$""").find(normalized)?.groupValues?.get(1)
+    }?.trim()?.takeUnless { it.isBlank() }
+    return variant ?: normalized
 }
 
 private fun isFileLikeSubtitleLabel(label: String): Boolean {
