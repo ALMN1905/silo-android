@@ -155,8 +155,9 @@ internal fun TvPlaybackActionSelectors(
             add(
                 TvSelectorOption(
                     key = "audio:${option.ordinal}",
-                    title = option.title,
-                    detail = option.detail,
+                    // One line: the language, then codec, layout, bitrate and flags.
+                    title = listOf(option.title, option.detail).filter { it.isNotBlank() }.joinToString(" · "),
+                    detail = "",
                     selected = option.isSelected,
                     onSelect = { onSelectAudioTrack(option.ordinal) },
                 ),
