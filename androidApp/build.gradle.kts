@@ -203,7 +203,7 @@ android {
     namespace = "org.siloserver.silo.android"
     compileSdk = 36
     defaultConfig {
-        applicationId = "io.github.almn1905.silhouette"
+        applicationId = "io.github.almn1905.silhouette.android"
         minSdk = 24
         targetSdk = 36
         // Shares one Play listing with the TV app (same applicationId). Two

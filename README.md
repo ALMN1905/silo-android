@@ -37,7 +37,7 @@ Built as a Kotlin Multiplatform project: one shared business-logic core, two Jet
 | | |
 |---|---|
 | **Apps** | Android phone · Android TV |
-| **Application ID** | `io.github.almn1905.silhouette` in this fork (shared by phone + TV); upstream uses `org.siloserver.silo` |
+| **Application ID** | `io.github.almn1905.silhouette.android` (phone) and `io.github.almn1905.silhouette.android_tv` (TV) in this fork; upstream uses `org.siloserver.silo` for both |
 | **Language / UI** | Kotlin 2.1.20 · Jetpack Compose (Material 3) · Compose for TV (`androidx.tv`) |
 | **Playback** | AndroidX **Media3 / ExoPlayer** 1.11.0 with a pinned FFmpeg audio fallback extension |
 | **Networking** | **Ktor** 3.1.2 client · kotlinx.serialization · WebSockets for realtime |

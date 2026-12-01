@@ -182,7 +182,7 @@ android {
         // phone app requires android.hardware.touchscreen). The `namespace`
         // above stays distinct so the generated R/BuildConfig classes don't
         // collide with the phone module.
-        applicationId = "io.github.almn1905.silhouette"
+        applicationId = "io.github.almn1905.silhouette.android_tv"
         minSdk = 24
         targetSdk = 36
         // Two artifacts under one listing need distinct versionCodes: phone =
