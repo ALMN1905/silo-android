@@ -85,12 +85,12 @@ class TvLibraryScopeStore(
 
     /**
      * Whether the top menu shows one tab per library instead of one per type.
-     * Off by default (the type tabs); device+profile local, never server-synced.
+     * On by default in Silhouette (one tab per library; off gives the type tabs); device+profile local, never server-synced.
      */
     suspend fun getLibraryTabsPerLibrary(): Boolean {
         val profileId = tokenManager.getProfileId() ?: return false
         val serverId = tokenManager.getCurrentServerId() ?: DEFAULT_SERVER_ID
-        return storeFor(profileId).data.first()[libraryTabsPerLibraryKey(serverId)] ?: false
+        return storeFor(profileId).data.first()[libraryTabsPerLibraryKey(serverId)] ?: true
     }
 
     suspend fun setLibraryTabsPerLibrary(perLibrary: Boolean) {

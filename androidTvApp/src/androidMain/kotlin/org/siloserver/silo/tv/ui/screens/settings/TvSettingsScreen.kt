@@ -3263,10 +3263,10 @@ private fun TvDialogueBoostSettingsGroup() {
 @Composable
 private fun TvLibraryTabsPerLibraryRow() {
     val scopeStore: org.siloserver.silo.tv.data.preferences.TvLibraryScopeStore = koinInject()
-    var perLibrary by remember { mutableStateOf(false) }
+    var perLibrary by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(scopeStore) {
-        perLibrary = runCatching { scopeStore.getLibraryTabsPerLibrary() }.getOrDefault(false)
+        perLibrary = runCatching { scopeStore.getLibraryTabsPerLibrary() }.getOrDefault(true)
     }
     SettingsToggleRow(
         label = stringResource(CommonR.string.settings_topMenu_tabPerLibrary),

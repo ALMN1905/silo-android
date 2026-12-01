@@ -340,7 +340,7 @@ fun TvMainShell(
     // async DataStore read has landed.
     var showAudiobooksTabResolved by remember { mutableStateOf(false) }
     // One tab per library instead of one per type (Settings > Top menu).
-    var perLibraryTabs by remember { mutableStateOf(false) }
+    var perLibraryTabs by remember { mutableStateOf(true) }
     // The store exposes no Flow and Settings is an in-shell NavHost route (so no
     // ON_RESUME fires when the user backs out of it), which is why a one-shot
     // read left the tab bar stale after toggling the setting. Re-read on every
@@ -348,7 +348,7 @@ fun TvMainShell(
     // "Show Audiobooks tab" takes effect on return, without recreating the shell.
     LaunchedEffect(libraries, currentEntry?.destination?.route) {
         showAudiobooksTab = runCatching { tvLibraryScopeStore.getShowAudiobooksTab() }.getOrDefault(false)
-        perLibraryTabs = runCatching { tvLibraryScopeStore.getLibraryTabsPerLibrary() }.getOrDefault(false)
+        perLibraryTabs = runCatching { tvLibraryScopeStore.getLibraryTabsPerLibrary() }.getOrDefault(true)
         showAudiobooksTabResolved = true
     }
     val visibleRoots = remember(libraries, showAudiobooksTab, perLibraryTabs) {
