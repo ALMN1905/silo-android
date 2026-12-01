@@ -3,6 +3,7 @@
 package org.siloserver.silo.tv.ui.screens.detail
 
 import org.siloserver.silo.common.i18n.LocaleFormat
+import org.siloserver.silo.player.subtitleTrackLabelParts
 import org.siloserver.silo.common.i18n.localizedResources
 import org.siloserver.silo.common.player.TrackSelectionPresets
 import org.siloserver.silo.model.catalog.AudioTrack
@@ -824,13 +825,23 @@ object TvPlaybackFormatting {
         // Catalog titles for external tracks are often the complete media/show
         // release filename. Keep that identity internally; never render it in
         // either subtitle selector.
-        if (title.length > 28 || '[' in title || SUBTITLE_FILENAME_SUFFIXES.any(lowered::endsWith)) {
+        if (SUBTITLE_FILENAME_SUFFIXES.any(lowered::endsWith)) {
             return null
         }
         if (lowered == "forced" || lowered in listOf("sdh", "cc", "hearing impaired")) {
             return null
         }
-        return displayTitle(title)
+        // The label parser the phone and the player's subtitle list use: a bracketed variant such as
+        // "[Latinoamericano]" survives, release noise and long names do not.
+        val descriptor = subtitleTrackLabelParts(
+            rawLabel = title,
+            language = track.language,
+            codecOrMime = track.codec,
+            isForced = track.forced,
+            languageLocale = LocaleFormat.interfaceLocale(),
+        ).descriptor ?: return null
+        if (descriptor.length > 28) return null
+        return displayTitle(descriptor)
     }
 
     private val SUBTITLE_FILENAME_SUFFIXES = listOf(
