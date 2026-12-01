@@ -746,13 +746,13 @@ private fun meaningfulTrackTitle(title: String, languageWords: List<String>): St
         text = Regex("(?i)(?<![\\p{L}\\p{N}])${Regex.escape(word)}(?![\\p{L}\\p{N}])").replace(text, " ")
     }
     // Brackets the strip emptied, then separators left at either end or doubled.
-    repeat(2) { text = Regex("[(\\[{]\\s*[)\\]}]").replace(text, " ") }
+    repeat(2) { text = Regex("[(\\[{][\\s,;/|\u00B7-]*[)\\]}]").replace(text, " ") }
     text = text.replace(Regex("\\s+"), " ").trim().trim('-', '/', '|', ',', ':', '\u00B7', ' ').trim()
     return text.takeIf { it.any(Char::isLetterOrDigit) }
 }
 
 private val TECHNICAL_TRACK_TITLE = Regex(
-    "(?i)advanced audio coding|(?<![\\p{L}\\p{N}])(?:e-?ac-?3|ac-?3|aac|truehd|dts(?:-hd)?(?: ma)?|flac|opus|mp3|pcm|" +
+    "(?i)advanced audio coding|atsc a/52[a-z]?|(?<![\\p{L}\\p{N}])(?:e-?ac-?3|ac-?3|aac|truehd|dts(?:-hd)?(?: ma)?|flac|opus|mp3|pcm|" +
         "subrip|srt|webvtt|vtt|ass|ssa|pgs|vobsub)(?![\\p{L}\\p{N}])",
 )
 
