@@ -464,6 +464,9 @@ fun TvPlayerScreen(
     var idleOverlayFocusRequest by remember { mutableStateOf(TvIdleOverlayFocusRequest()) }
     val cleanPlaybackSeekScope = rememberCoroutineScope()
     var pendingCleanSeekDirection by remember { mutableStateOf(0) }
+    // True from the OK press that paused until its release, so the rest of that press does not click
+    // the Play/Pause button the controls just focused.
+    var centerPauseHeld by remember { mutableStateOf(false) }
     var pendingCleanSeekGeneration by remember { mutableStateOf(0L) }
     var pendingCleanSeekBecameHold by remember { mutableStateOf(false) }
     var pendingCleanSeekAllowsHold by remember { mutableStateOf(false) }
@@ -1280,6 +1283,15 @@ fun TvPlayerScreen(
                 return@handler true
             }
 
+            if (centerPauseHeld && event.keyCode in setOf(
+                    KeyEvent.KEYCODE_DPAD_CENTER,
+                    KeyEvent.KEYCODE_ENTER,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER,
+                )
+            ) {
+                if (event.action == KeyEvent.ACTION_UP) centerPauseHeld = false
+                return@handler true
+            }
             val action = tvPlayerRemoteKeyAction(
                 keyCode = event.keyCode,
                 action = event.action,
@@ -1291,6 +1303,7 @@ fun TvPlayerScreen(
                 // clean playback. The HUD-open and modal cases never reach the
                 // dispatch below — the guard beneath this call returns first.
                 dpadDownOpensHud = !playerState.showControls && !playerState.showNextUp,
+                dpadCenterPauses = !playerState.showControls && !playerState.showNextUp,
                 metaState = event.metaState,
             )
             // Apple parity (TVPlayerControls.rearmAutoHideOnFocusMove): any key
@@ -1473,6 +1486,14 @@ fun TvPlayerScreen(
 
             when (action) {
                 TvPlayerRemoteKeyAction.PlayPause -> {
+                    if (event.keyCode in setOf(
+                            KeyEvent.KEYCODE_DPAD_CENTER,
+                            KeyEvent.KEYCODE_ENTER,
+                            KeyEvent.KEYCODE_NUMPAD_ENTER,
+                        )
+                    ) {
+                        centerPauseHeld = true
+                    }
                     // In a room every press goes to the room, which applies,
                     // refuses with a notice, or resumes a local hold.
                     if (watchParty != null) {

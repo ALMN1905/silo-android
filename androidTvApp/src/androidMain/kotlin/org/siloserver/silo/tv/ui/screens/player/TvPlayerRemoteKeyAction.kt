@@ -62,6 +62,9 @@ internal fun tvPlayerRemoteKeyAction(
     // overlay up, Down still belongs to it — that is the press that reaches the
     // buttons under the scrubber.
     dpadDownOpensHud: Boolean = false,
+    // OK / Enter pauses from clean playback, like the media Play/Pause key: it also shows the controls,
+    // with Play/Pause focused. With the controls up OK belongs to the focused button.
+    dpadCenterPauses: Boolean = false,
     metaState: Int = 0,
 ): TvPlayerRemoteKeyAction? = if (
     // Ctrl+Space (and Alt/Meta+Space) are system shortcuts such as switching
@@ -96,6 +99,15 @@ internal fun tvPlayerRemoteKeyAction(
             dpadDownOpensHud -> TvPlayerRemoteKeyAction.OpenPlaybackHud
             else -> TvPlayerRemoteKeyAction.FocusTransport
         }
+
+    KeyEvent.KEYCODE_DPAD_CENTER,
+    KeyEvent.KEYCODE_ENTER,
+    KeyEvent.KEYCODE_NUMPAD_ENTER,
+    -> when {
+        !dpadCenterPauses -> null
+        action == KeyEvent.ACTION_DOWN && repeatCount == 0 -> TvPlayerRemoteKeyAction.PlayPause
+        else -> TvPlayerRemoteKeyAction.ConsumeOnly
+    }
 
     KeyEvent.KEYCODE_DPAD_LEFT ->
         when {
