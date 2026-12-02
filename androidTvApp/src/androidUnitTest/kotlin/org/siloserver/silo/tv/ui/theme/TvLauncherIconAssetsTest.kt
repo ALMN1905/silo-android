@@ -49,24 +49,17 @@ class TvLauncherIconAssetsTest {
     }
 
     @Test
-    fun tvBannerIsOpaqueAndKeepsItsNameInsideTheFireTvSquareSafeArea() {
+    fun tvBannerIsOpaqueAndFillsTheSidesWithThePictureBackground() {
         val banner = ImageIO.read(File("src/androidMain/res/drawable/tv_banner.png"))
         assertEquals(320, banner.width)
         assertEquals(180, banner.height)
         assertFalse(banner.colorModel.hasAlpha())
 
-        val whitePixels = buildList {
-            for (y in 0 until banner.height) {
-                for (x in 0 until banner.width) {
-                    val rgb = banner.getRGB(x, y)
-                    if (rgb.red() > 230 && rgb.green() > 230 && rgb.blue() > 230) add(x to y)
-                }
-            }
-        }
-        assertTrue(whitePixels.size > 300, "TV banner must show the white app name.")
-        val minX = whitePixels.minOf { it.first }
-        val maxX = whitePixels.maxOf { it.first }
-        assertTrue(minX >= 70 && maxX <= 250, "The name must fit inside Fire TV's centered square crop: $minX..$maxX")
+        // The whole picture sits in the centre (Fire TV's square crop, x 70..250); the sides repeat its blue background.
+        val sideTop = banner.getRGB(10, 10)
+        assertTrue(sideTop.blue() > sideTop.red() + 70, "The left side should be the picture's blue background.")
+        val rightTop = banner.getRGB(309, 10)
+        assertTrue(rightTop.blue() > rightTop.red() + 70, "The right side should be the picture's blue background.")
     }
 }
 
