@@ -483,7 +483,7 @@ class TvLibraryDetailViewModel(
     fun dismissFromHome(item: SectionItem) {
         val dismissal = HomeDismissal.of(item) ?: return
         viewModelScope.launch {
-            val owner = sectionRepository.captureHomeAuthority()
+            val owner = sectionRepository.captureHomeAuthority() ?: return@launch
             val result = sectionRepository.dismissHomeItem(dismissal.surface, item.contentId, dismissal.anchor, owner)
             if (result is ApiResult.Success) loadRecommended()
         }
