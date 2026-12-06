@@ -91,6 +91,13 @@ import org.siloserver.silo.tv.ui.theme.tvPresetGridColumns
 import org.siloserver.silo.tv.ui.components.TvSectionHeader
 import androidx.compose.foundation.layout.offset
 import org.koin.compose.koinInject
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import org.siloserver.silo.domain.MediaActionsCoordinator
+import org.siloserver.silo.model.section.SectionItem
+import org.siloserver.silo.tv.ui.components.isTvProgressRow
+import org.siloserver.silo.tv.ui.components.tvCardActions
+import org.siloserver.silo.viewmodel.HomeDismissal
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.siloserver.silo.common.ui.OnViewerAccessChanged
@@ -173,6 +180,7 @@ fun TvLibraryDetailScreen(
                 state = state,
                 onItemClick = onItemClick,
                 onRetry = viewModel::retryRecommended,
+                onDismissFromHome = viewModel::dismissFromHome,
                 onInitialContentFocus = onInitialContentFocus,
                 focusRequest = sectionRequestNonce,
                 onContentUpFallbackChanged = onContentUpFallbackChanged,
@@ -297,12 +305,34 @@ private fun RecommendedTab(
     state: TvLibraryDetailViewModel.UiState,
     onItemClick: (String) -> Unit,
     onRetry: () -> Unit,
+    onDismissFromHome: (SectionItem) -> Unit,
     onInitialContentFocus: () -> Unit,
     focusRequest: Int,
     onContentUpFallbackChanged: ((((Boolean) -> Boolean)?) -> Unit)?,
     onExploreSection: ((ResolvedSection) -> Unit)?,
     onCollectionClick: (SectionCollectionCard) -> Unit,
 ) {
+    // The long-press menu Home has on these rows: watched, favourite, watchlist and, on Continue Watching and Next Up,
+    // remove. A write that succeeds re-reads the rows so the watched state and the lists follow.
+    val coordinator: MediaActionsCoordinator = koinInject()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current.applicationContext
+    val cardActions = remember(coordinator, scope, context, onRetry, onDismissFromHome) {
+        { section: ResolvedSection, item: SectionItem ->
+            val dismissal = if (section.isTvProgressRow()) HomeDismissal.of(item) else null
+            coordinator.tvCardActions(
+                contentId = item.contentId,
+                context = context,
+                scope = scope,
+                onWatchedChanged = {},
+                onWatchedWriteFailed = {},
+                onWatchedWriteSucceeded = onRetry,
+            ).copy(
+                onRemoveFromHome = dismissal?.let { { onDismissFromHome(item) } },
+                removeFromHomeLabel = dismissal?.menuLabel.orEmpty(),
+            )
+        }
+    }
     val rows = remember(state.sections) {
         state.sections.filter { (!it.featured || it.isCollectionRow) && it.hasCards }
     }
@@ -344,6 +374,7 @@ private fun RecommendedTab(
                     // As the Collections grid: a Movies- or Series-scoped page
                     // would show the whole collection's count.
                     showCollectionCounts = state.mediaScope == null,
+                    cardActions = cardActions,
                 )
                 state.recommendedError?.let { message ->
                     Row(
