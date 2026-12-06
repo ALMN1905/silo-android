@@ -158,6 +158,11 @@ fun TvLibraryDetailScreen(
         null
     }
     OnViewerAccessChanged(koinInject<AccessChangeSignals>(), viewModel.accessChanges) { viewModel.refreshAfterAccessChange() }
+    // Back from the player or a detail page the rows are re-read, as Home does on resume (TV has no pull to refresh).
+    androidx.lifecycle.compose.LifecycleResumeEffect(viewModel) {
+        viewModel.refreshRecommendedOnResume()
+        onPauseOrDispose { }
+    }
 
     // Apply the committed cascade section on entry / whenever the commit
     // changes it. Keyed on sectionRequestNonce (bumped on every commit) AND the
