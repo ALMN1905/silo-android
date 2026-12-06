@@ -21,6 +21,8 @@ import org.siloserver.silo.model.catalog.CatalogQueryRule
 import org.siloserver.silo.model.section.LibraryCollection
 import org.siloserver.silo.model.section.LibraryCollectionsResponse
 import org.siloserver.silo.model.section.ResolvedSection
+import org.siloserver.silo.model.section.SectionItem
+import org.siloserver.silo.viewmodel.HomeDismissal
 import org.siloserver.silo.network.ApiResult
 import org.siloserver.silo.network.apiv2.CatalogContinuationV2
 import org.siloserver.silo.repository.CatalogRepository
@@ -472,6 +474,19 @@ class TvLibraryDetailViewModel(
 
     fun retryRecommended() {
         loadRecommended()
+    }
+
+    /**
+     * Removes a Continue Watching or Next Up card from its Home list, as Home does (the server keeps one list per
+     * profile, whichever page the card is on), then re-reads this page's rows.
+     */
+    fun dismissFromHome(item: SectionItem) {
+        val dismissal = HomeDismissal.of(item) ?: return
+        viewModelScope.launch {
+            val owner = sectionRepository.captureHomeAuthority()
+            val result = sectionRepository.dismissHomeItem(dismissal.surface, item.contentId, dismissal.anchor, owner)
+            if (result is ApiResult.Success) loadRecommended()
+        }
     }
 
     fun retryBrowse() {
