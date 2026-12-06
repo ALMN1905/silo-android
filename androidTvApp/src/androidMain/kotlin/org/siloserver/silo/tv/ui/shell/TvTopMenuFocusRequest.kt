@@ -7,7 +7,7 @@ internal fun isTopMenuFocusTargetAvailable(
     destinations: List<TvRootDestination>,
 ): Boolean = when (target) {
     is TvTopMenuPanel.Root -> target.dest in destinations
-    TvTopMenuPanel.Profile, null -> true
+    TvTopMenuPanel.Profile, TvTopMenuPanel.Search, null -> true
 }
 
 internal suspend fun handleTopMenuFocusRequestIfAvailable(

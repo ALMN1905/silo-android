@@ -469,5 +469,6 @@ fun rememberTvShellFocusState(): TvShellFocusState = remember { TvShellFocusStat
 
 private fun TvTopMenuPanel.diagnosticsTarget(): String = when (this) {
     TvTopMenuPanel.Profile -> "profile_menu"
+    TvTopMenuPanel.Search -> "search"
     is TvTopMenuPanel.Root -> "root_panel"
 }

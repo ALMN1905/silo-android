@@ -11,6 +11,7 @@ package org.siloserver.silo.tv.ui.shell
  *
  * - [Root] — the cascade scope selector under a library-type tab.
  * - [Profile] — the profile dropdown under the avatar (Stage 5).
+ * - [Search] — no panel: only a focus target for the Search icon.
  */
 sealed class TvTopMenuPanel {
     /** The cascade selector anchored under a library-type tab. */
@@ -18,4 +19,7 @@ sealed class TvTopMenuPanel {
 
     /** The profile dropdown anchored under the avatar. */
     data object Profile : TvTopMenuPanel()
+
+    /** The Search icon. Owns no panel; used to land a focus request on it. */
+    data object Search : TvTopMenuPanel()
 }

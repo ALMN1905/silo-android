@@ -264,6 +264,7 @@ fun TvTopMenuBar(
     fun focusForPanel(panel: TvTopMenuPanel): TvTopMenuFocus? = when (panel) {
         is TvTopMenuPanel.Root -> focusForRoot(panel.dest)
         TvTopMenuPanel.Profile -> TvTopMenuFocus.Profile
+        TvTopMenuPanel.Search -> TvTopMenuFocus.Search
     }
 
     fun requesterForFocus(focus: TvTopMenuFocus): FocusRequester = when (focus) {
