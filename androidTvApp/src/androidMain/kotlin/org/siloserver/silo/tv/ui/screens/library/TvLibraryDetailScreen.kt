@@ -576,6 +576,22 @@ private fun LibraryGrid(
     }
 
 
+    // The first card row sits right under the Sort/Filter row. Focusing one of
+    // its cards makes the grid scroll the row up under the top bar, so the
+    // pills jumped there and back as focus moved between them and the cards.
+    // While a first-row card holds focus, keep the grid at offset 0 (the
+    // headroom the pills have on entry), as the pill row does for itself.
+    var firstRowFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(firstRowFocused, showBrowseControls) {
+        while (showBrowseControls && firstRowFocused &&
+            (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0)
+        ) {
+            kotlinx.coroutines.delay(80)
+            if (!firstRowFocused) break
+            runCatching { gridState.animateScrollToItem(0) }
+        }
+    }
+
     val browseTopInset = if (showBrowseControls) LibraryBrowseContentTopInset else TvTopMenuLayout.contentTopInset
     CompositionLocalProvider(
         LocalBringIntoViewSpec provides rememberTvGridBringIntoViewSpec(browseTopInset),
@@ -726,7 +742,10 @@ private fun LibraryGrid(
                         focusRequester = restoredItemFocusRequester.takeIf { index == restoredItemIndex },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onFocusChanged { onItemFocused(index, it.hasFocus) },
+                            .onFocusChanged {
+                                if (index < LibraryBrowseGridColumns) firstRowFocused = it.hasFocus
+                                onItemFocused(index, it.hasFocus)
+                            },
                         overlay = org.siloserver.silo.overlays.OverlayDataExtractor.fromBrowseItem(item),
                         actions = actions,
                     )
