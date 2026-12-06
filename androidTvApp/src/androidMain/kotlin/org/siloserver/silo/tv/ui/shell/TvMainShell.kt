@@ -753,6 +753,14 @@ fun TvMainShell(
     val selectedMenuFocusTarget =
         selectedRoot?.let(TvTopMenuPanel::Root) ?: menuFocusTargetForRoute(currentRoute)
 
+    // Where an Up out of the page content lands. A tab that owns a cascade
+    // (library tabs, For You) opens it as soon as it is focused, so landing on
+    // it dropped the viewer into its menu with the page left behind: Up passed
+    // through Search and then jumped to the tab. Land on Search instead, which
+    // stays put; Down returns to the content. Other tabs keep their target.
+    val contentUpMenuTarget =
+        if (selectedMenuFocusTarget.opensCascadeOnFocus()) TvTopMenuPanel.Search else selectedMenuFocusTarget
+
     // Which libraries actually HAVE collections — gates the cascade's
     // Collections pill so an empty library doesn't offer a dead-end section
     // (QA 2026-07-08: Movies → Collections → black 'No collections' page).
@@ -1302,7 +1310,7 @@ fun TvMainShell(
                             if (contentHandledUp != null) {
                                 if (shouldRequestMenuAfterContentUp(contentHandledUp, isRepeat)) {
                                     focusState.requestMenuFocusIfAvailable(
-                                        selectedMenuFocusTarget,
+                                        contentUpMenuTarget,
                                         allowNullTarget = currentRoute == TvMainRoute.Search.route,
                                     )
                                 }
@@ -1323,7 +1331,7 @@ fun TvMainShell(
                                 val escapedContent = moved && !contentHasFocus
                                 if (shouldRequestMenuAfterContentUp(moved && !escapedContent, isRepeat)) {
                                     focusState.requestMenuFocusIfAvailable(
-                                        selectedMenuFocusTarget,
+                                        contentUpMenuTarget,
                                         allowNullTarget = currentRoute == TvMainRoute.Search.route,
                                     )
                                 }
@@ -2061,6 +2069,17 @@ internal fun menuFocusTargetForRoute(route: String): TvTopMenuPanel? = when (rou
     TvMainRoute.Favorites.route -> TvTopMenuPanel.Root(TvRootDestination.ForYou)
     TvMainRoute.Requests.route -> TvTopMenuPanel.Profile
     else -> null
+}
+
+/** True for the tabs whose cascade opens the moment they take focus. */
+internal fun TvTopMenuPanel?.opensCascadeOnFocus(): Boolean = when (this) {
+    is TvTopMenuPanel.Root -> when (dest) {
+        is TvRootDestination.LibraryType,
+        is TvRootDestination.Library,
+        TvRootDestination.ForYou -> true
+        else -> false
+    }
+    else -> false
 }
 
 private fun TvRootDestination.toRoute(): String = when (this) {
