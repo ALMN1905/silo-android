@@ -584,6 +584,21 @@ class TvLibraryDetailViewModel(
         browsePrefs?.saveState(libraryId, state.browseFilter.toSavedState(), mediaScope)
     }
 
+    /** The page was shown for the first time: that resume is the one that opened it, which already loads the rows. */
+    private var resumedOnce = false
+
+    /**
+     * The page is shown again, back from the player or a detail page: re-read the rows as Home does on resume, so a title
+     * finished meanwhile leaves Continue Watching and the progress follows.
+     */
+    fun refreshRecommendedOnResume() {
+        if (!resumedOnce) {
+            resumedOnce = true
+            return
+        }
+        loadRecommended()
+    }
+
     private fun loadRecommended() {
         val run = ++recommendedGeneration
         loadedRecommended = true
