@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,6 +47,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import org.siloserver.silo.common.cards.LocalCardPresentation
 import org.siloserver.silo.model.settings.CardPosterSize
+import org.siloserver.silo.common.settings.LocalShowTitleArt
 import org.siloserver.silo.common.settings.titleLogoUrl
 import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.tv.R
@@ -99,6 +101,12 @@ internal fun TvDetailHero(
      * Series page they take the synopsis's third line, so the hero keeps its height.
      */
     episodeTabs: (@Composable () -> Unit)? = null,
+    /**
+     * The page is still drawn from the tapped card, which may not carry the
+     * title's logo. Hold the title's place instead of drawing the text title
+     * and then swapping it for the logo when the full record arrives.
+     */
+    titlePending: Boolean = false,
 ) {
     // tvOS 690pt on a 1080pt canvas. Android TV's 1920×1080 emulator reports
     // a 960×540dp layout canvas, so the same fraction produces 345dp.
@@ -177,6 +185,7 @@ internal fun TvDetailHero(
                 title = title,
                 seriesTitle = seriesTitle,
                 logoUrl = logoUrl,
+                titlePending = titlePending,
                 sourceTokens = sourceTokens,
                 ratingChip = ratingChip,
                 overview = overview,
@@ -225,6 +234,7 @@ private fun EditorialColumn(
     title: String,
     seriesTitle: String?,
     logoUrl: String?,
+    titlePending: Boolean,
     sourceTokens: List<String>,
     ratingChip: String?,
     overview: String?,
@@ -259,6 +269,7 @@ private fun EditorialColumn(
                 title = if (isCombinedSeriesEpisode) seriesTitle!! else title,
                 seriesTitle = seriesTitle.takeUnless { isCombinedSeriesEpisode },
                 logoUrl = logoUrl,
+                titlePending = titlePending,
             )
 
             val hasEpisodeHierarchy = !compactSeries && !seriesTitle.isNullOrBlank()
@@ -384,12 +395,18 @@ private fun TitleBlock(
     title: String,
     seriesTitle: String?,
     logoUrl: String?,
+    titlePending: Boolean,
 ) {
     val seriesContext = seriesTitle?.trim()?.takeIf { it.isNotEmpty() }
     // "Show title art" off: every title here is text, episodes included.
     val shownLogoUrl = titleLogoUrl(logoUrl)
+    val holdForLogo = titlePending && seriesContext == null &&
+        shownLogoUrl.isNullOrBlank() && LocalShowTitleArt.current
 
     when {
+        // Same height as the logo slot below, so the page does not move when
+        // the record arrives and the logo (or, if it has none, the text) shows.
+        holdForLogo -> Spacer(modifier = Modifier.height(80.dp))
         seriesContext != null -> EpisodeHierarchyTitle(
             seriesTitle = seriesContext,
             episodeTitle = title,
