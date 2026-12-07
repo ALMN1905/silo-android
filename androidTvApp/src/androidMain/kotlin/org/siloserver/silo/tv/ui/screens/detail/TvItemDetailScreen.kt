@@ -1067,6 +1067,7 @@ private fun TvDetailContent(
                                 else -> null
                             },
                             logoUrl = detail.logoUrl,
+                            titlePending = state.isProvisional,
                             backdropUrl = heroArtwork.url,
                             backdropThumbhash = heroArtwork.thumbhash,
                             sourceTokens = heroSourceTokens,
