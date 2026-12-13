@@ -1,5 +1,8 @@
 package org.siloserver.silo.tv.ui.shell
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -164,6 +167,9 @@ private sealed class TvTopMenuFocus {
  * - When `isFocusSuppressed` is true the bar drops any current focus so D-pad
  *   navigation in the content area below cannot pull focus back into the menu.
  */
+/** How far below the bar its shade fades out, in bar heights. */
+private const val TOP_BAR_SHADE_REACH = 1.7f
+
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun TvTopMenuBar(
@@ -449,6 +455,25 @@ fun TvTopMenuBar(
         modifier = modifier
             .fillMaxWidth()
             .height(TvSkyline.barTopInset + TvSkyline.barHeight)
+            // A soft shade so the labels read over bright artwork: darkest
+            // where the text sits, fading out above and below it. It is drawn
+            // outside the layer below, so the focus dim doesn't fade it, and it
+            // reaches past the bar so it ends without an edge.
+            .drawBehind {
+                val reach = size.height * TOP_BAR_SHADE_REACH
+                // The labels are centred in the bar's row, below its top inset.
+                val textCentre = (size.height - TvSkyline.barHeight.toPx() / 2f) / reach
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.2f),
+                        textCentre to Color.Black.copy(alpha = 0.75f),
+                        1f to Color.Transparent,
+                        endY = reach,
+                    ),
+                    size = Size(size.width, reach),
+                    alpha = visibility,
+                )
+            }
             .graphicsLayer {
                 // Slide the menu up by its own height as visibility drops to 0
                 // and fade alpha in lockstep (scroll-hide). Compose the dim
@@ -457,10 +482,6 @@ fun TvTopMenuBar(
                 translationY = -size.height * (1f - visibility)
                 alpha = visibility * dimAlpha
             }
-            // No background band of its own: the SHELL draws a fixed top
-            // scrim behind the bar, so the focus dim below only affects the
-            // labels — content stays legibly scrimmed even while the bar is
-            // dimmed (QA 2026-07-08).
             .focusGroup()
             .focusProperties {
                 // Suppression must remove the bar from focus search, not merely
